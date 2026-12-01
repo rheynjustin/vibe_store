@@ -103,7 +103,7 @@ class StoreApp:
             {"id": 2, "name": "Juan Dela Cruz", "contact": "0918-333-4444"},
         ]
         self.orders = []
-        self.refs = []                 # page-reference string (list of page numbers)
+        self.refs = []                 # product IDs from successful orders
         self.next_pid, self.next_cid, self.next_oid = 6, 3, 1
 
         tk.Label(root, text="ONLINE STORE MANAGEMENT SYSTEM", bg="#1f4e79", fg="white",
@@ -172,16 +172,16 @@ class StoreApp:
             tk.Entry(form, textvariable=var, width=w).grid(row=0, column=i * 2 + 1)
         tk.Button(form, text="Add Product", bg="#2e86de", fg="white", command=self.add_product).grid(row=0, column=6, padx=12)
 
-        frame, self.p_tree = self.make_tree(tab, ("ID", "Name", "Price", "Stock", "Page Views"),
-                                            (60, 280, 120, 80, 100), 14)
+        frame, self.p_tree = self.make_tree(tab, ("ID", "Name", "Price", "Stock", "Times Ordered"),
+                                            (60, 280, 120, 80, 110), 14)
         frame.pack(fill="both", expand=True, padx=8)
 
         btns = tk.Frame(tab)
         btns.pack(fill="x", padx=8, pady=8)
-        tk.Button(btns, text="View Product Page (generates page reference)", bg="#2e86de", fg="white",
-                  font=("Arial", 10, "bold"), command=self.view_selected_page).pack(side="left")
+        tk.Button(btns, text="View Product Details", bg="#2e86de", fg="white",
+                  font=("Arial", 10, "bold"), command=self.view_selected_product).pack(side="left")
         tk.Button(btns, text="Delete Product", command=self.delete_product).pack(side="left", padx=8)
-        self.p_tree.bind("<Double-1>", lambda e: self.view_selected_page())
+        self.p_tree.bind("<Double-1>", lambda e: self.view_selected_product())
 
     def add_product(self):
         name = self.p_name.get().strip()
@@ -213,31 +213,24 @@ class StoreApp:
         self.refresh_all()
         self.status.config(text="Product deleted.")
 
-    def view_selected_page(self):
+    def view_selected_product(self):
         pid = self.selected_id(self.p_tree, "product")
         if pid is not None:
-            self.open_product_page(pid)
+            self.show_product_details(pid)
 
-    def open_product_page(self, pid):
+    def show_product_details(self, pid):
         p = next(x for x in self.products if x["id"] == pid)
-        self.refs.append(pid)                       # <-- page reference generated here
-        self.refresh_refs_label()
-        self.refresh_products()
-
         win = tk.Toplevel(self.root)
-        win.title(f"Product Page - {p['name']}")
-        win.geometry("360x280")
+        win.title(f"Product Details - {p['name']}")
+        win.geometry("360x220")
         win.resizable(False, False)
-        tk.Label(win, text=p["name"], bg="#1f4e79", fg="white", font=("Arial", 14, "bold"), pady=8).pack(fill="x")
-        tk.Label(win, text=f"Price: ₱{p['price']:,.2f}", font=("Arial", 12)).pack(pady=(14, 2))
-        tk.Label(win, text=f"Stock: {p['stock']} units", font=("Arial", 11)).pack()
-        box = tk.LabelFrame(win, text=" Page Reference Generated ", padx=10, pady=6)
-        box.pack(padx=14, pady=14, fill="x")
-        tk.Label(box, text=f"Page number: {pid}", font=("Arial", 11, "bold"), fg="#1f4e79").pack()
-        tk.Label(box, text=f"Reference string: {' '.join(map(str, self.refs[-12:]))}",
-                 font=("Courier New", 9), wraplength=300).pack()
-        tk.Button(win, text="Close", width=10, command=win.destroy).pack()
-        self.status.config(text=f"Viewed product page {pid} - page reference {pid} added.")
+        tk.Label(win, text=p["name"], bg="#1f4e79", fg="white",
+                 font=("Arial", 14, "bold"), pady=8).pack(fill="x")
+        tk.Label(win, text=f"Product ID: {pid}", font=("Arial", 11)).pack(pady=(12, 2))
+        tk.Label(win, text=f"Price: ₱{p['price']:,.2f}", font=("Arial", 12)).pack(pady=2)
+        tk.Label(win, text=f"Stock: {p['stock']} units", font=("Arial", 11)).pack(pady=2)
+        tk.Button(win, text="Close", width=10, command=win.destroy).pack(pady=12)
+        self.status.config(text=f"Displayed details for {p['name']}.")
 
     # ---------- CUSTOMERS TAB ----------
     def build_customers_tab(self):
@@ -321,23 +314,25 @@ class StoreApp:
         prod["stock"] -= qty
         self.orders.append({"id": self.next_oid, "customer_id": cust["id"], "product_id": prod["id"],
                             "qty": qty, "total": qty * prod["price"]})
+        self.refs.append(prod["id"])  # one reference for this ordered product
         self.next_oid += 1
         self.refresh_all()
-        self.status.config(text=f"Order placed for {cust['name']}.")
+        self.status.config(text=f"Order placed for {cust['name']}; product reference {prod['id']} added.")
 
     # ---------- PAGE REPLACEMENT TAB ----------
     def build_pages_tab(self):
         tab = tk.Frame(self.tabs)
         self.tabs.add(tab, text="  Page References  ")
 
-        top = tk.LabelFrame(tab, text=" Page-Reference String (from product page views) ",
+        top = tk.LabelFrame(tab, text=" Page-Reference String (from ordered products) ",
                             font=("Arial", 10, "bold"), padx=8, pady=6)
         top.pack(fill="x", padx=8, pady=(8, 4))
         self.refs_label = tk.Label(top, text="", font=("Courier New", 11, "bold"), fg="#1f4e79",
                                    wraplength=950, justify="left", anchor="w")
         self.refs_label.pack(fill="x")
-        tk.Label(top, text="Go to the Products tab and view product pages to add references, "
-                           "or use the buttons below.", fg="gray", font=("Arial", 8)).pack(anchor="w")
+        tk.Label(top, text="Place orders in the Orders tab to add the ordered product IDs to this string, "
+                           "or use the sample and random reference buttons below.",
+                 fg="gray", font=("Arial", 8)).pack(anchor="w")
 
         ctl = tk.Frame(tab)
         ctl.pack(fill="x", padx=8, pady=4)
@@ -350,8 +345,8 @@ class StoreApp:
         tk.Spinbox(ctl, from_=1, to=10, textvariable=self.frames_var, width=4).pack(side="left", padx=(4, 12))
         tk.Button(ctl, text="Run Simulation", bg="#2e86de", fg="white", font=("Arial", 10, "bold"),
                   command=self.run_simulation).pack(side="left", padx=4)
-        tk.Button(ctl, text="Load Sample String", command=self.load_sample_refs).pack(side="left", padx=4)
-        tk.Button(ctl, text="Random Browsing (10 views)", command=self.random_views).pack(side="left", padx=4)
+        tk.Button(ctl, text="Load Sample Order String", command=self.load_sample_refs).pack(side="left", padx=4)
+        tk.Button(ctl, text="Random Order References (10)", command=self.random_order_refs).pack(side="left", padx=4)
         tk.Button(ctl, text="Clear References", command=self.clear_refs).pack(side="left", padx=4)
         tk.Label(ctl, text=" HIT ", bg=HIT_COLOR, relief="solid", bd=1).pack(side="right", padx=2)
         tk.Label(ctl, text=" FAULT ", bg=FAULT_COLOR, relief="solid", bd=1).pack(side="right", padx=2)
@@ -374,16 +369,16 @@ class StoreApp:
         if self.refs:
             self.refs_label.config(text=" ".join(map(str, self.refs)) + f"     ({len(self.refs)} references)")
         else:
-            self.refs_label.config(text="(empty - no product pages viewed yet)")
+            self.refs_label.config(text="(empty - no order references generated yet)")
 
     def load_sample_refs(self):
         self.refs = [1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5]
         self.frames_var.set("3")
         self.refresh_refs_label()
         self.refresh_products()
-        self.status.config(text="Sample reference string loaded (uses product IDs 1-5).")
+        self.status.config(text="Sample order reference string loaded (uses product IDs 1-5).")
 
-    def random_views(self):
+    def random_order_refs(self):
         if not self.products:
             messagebox.showinfo("No products", "Add a product first.")
             return
@@ -391,8 +386,7 @@ class StoreApp:
         for _ in range(10):
             self.refs.append(random.choice(ids))
         self.refresh_refs_label()
-        self.refresh_products()
-        self.status.config(text="10 random product page views generated.")
+        self.status.config(text="10 random ordered-product references generated for simulation.")
 
     def clear_refs(self):
         self.refs = []
@@ -405,7 +399,7 @@ class StoreApp:
     def run_simulation(self):
         if not self.refs:
             messagebox.showerror("No references", "The reference string is empty.\n"
-                                                  "View some product pages first (Products tab).")
+                                                  "Place an order first (Orders tab), or load sample/random references.")
             return
         if len(self.refs) > MAX_REFS:
             messagebox.showerror("Too many references", f"Please keep it to {MAX_REFS} references or fewer "
@@ -492,7 +486,8 @@ class StoreApp:
         self.p_tree.delete(*self.p_tree.get_children())
         for p in self.products:
             self.p_tree.insert("", "end", iid=str(p["id"]),
-                               values=(p["id"], p["name"], f"₱{p['price']:,.2f}", p["stock"], self.refs.count(p["id"])))
+                               values=(p["id"], p["name"], f"₱{p['price']:,.2f}", p["stock"],
+                                       sum(1 for order in self.orders if order["product_id"] == p["id"])))
         if sel and self.p_tree.exists(sel[0]):
             self.p_tree.selection_set(sel[0])
 
